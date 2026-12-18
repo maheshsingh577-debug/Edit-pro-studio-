@@ -55,10 +55,55 @@ document.getElementById('end').value=Math.floor(video.duration);
 };
 function playVideo(){video.play();}
 function pauseVideo(){video.pause();}
-function trimVideo(){
-document.getElementById('status').textContent=
-"Preview loaded. Actual video trimming and export will be added in the next version.";
+
+async function trimVideo() {
+  const video = document.getElementById('preview');
+  const start = Number(document.getElementById('start').value);
+  const end = Number(document.getElementById('end').value);
+  const status = document.getElementById('status');
+
+  if (!video.src || end <= start || end > video.duration) {
+    status.textContent = "Please check video and trim time.";
+    return;
+  }
+
+  const stream = video.captureStream();
+  const chunks = [];
+  const recorder = new MediaRecorder(stream);
+
+  recorder.ondataavailable = e => {
+    if (e.data.size) chunks.push(e.data);
+  };
+
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, {type: recorder.mimeType});
+    const url = URL.createObjectURL(blob);
+    const link = document.getElementById('download');
+    link.href = url;
+    link.download = 'EditPro-Trimmed.webm';
+    link.textContent = 'Download Trimmed Video';
+    status.textContent = "Video trimming completed!";
+  };
+
+  video.currentTime = start;
+  await new Promise(resolve => {
+    video.onseeked = resolve;
+  });
+
+  recorder.start();
+  await video.play();
+
+  const stopAtEnd = () => {
+    if (video.currentTime >= end) {
+      video.pause();
+      recorder.stop();
+      video.removeEventListener('timeupdate', stopAtEnd);
+    }
+  };
+
+  video.addEventListener('timeupdate', stopAtEnd);
 }
+
 </script>
 </body>
 </html>
